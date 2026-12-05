@@ -325,7 +325,7 @@ pub fn send_space_to_window(hwnd_usize: usize) -> bool {
             Anonymous: INPUT_0 {
                 ki: KEYBDINPUT {
                     wVk: VIRTUAL_KEY(0x20),
-                    wScan: VIRTUAL_KEY(0),
+                    wScan: 0,
                     dwFlags: KEYBD_EVENT_FLAGS::default(),
                     time: 0,
                     dwExtraInfo: 0,
@@ -337,7 +337,7 @@ pub fn send_space_to_window(hwnd_usize: usize) -> bool {
             Anonymous: INPUT_0 {
                 ki: KEYBDINPUT {
                     wVk: VIRTUAL_KEY(0x20),
-                    wScan: VIRTUAL_KEY(0),
+                    wScan: 0,
                     dwFlags: KEYEVENTF_KEYUP,
                     time: 0,
                     dwExtraInfo: 0,
