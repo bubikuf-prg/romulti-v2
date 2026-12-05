@@ -1,0 +1,9 @@
+/target
+*.dat
+*.dat.bak
+settings.json
+romulti.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
