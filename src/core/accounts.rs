@@ -107,7 +107,7 @@ impl AccountStore {
             let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
-            match vault::unprotect(&bytes).and_then(|raw| {
+            match vault::decrypt(&bytes).and_then(|raw| {
                 serde_json::from_slice::<VaultFile>(&raw)
                     .map_err(|e| format!("JSON: {e}"))
             }) {
@@ -132,7 +132,7 @@ impl AccountStore {
         let Ok(json) = serde_json::to_vec(&file) else {
             return;
         };
-        let Ok(blob) = vault::protect(&json) else {
+        let Ok(blob) = vault::encrypt(&json) else {
             crate::core::logger::error("Не удалось зашифровать хранилище (DPAPI)");
             return;
         };

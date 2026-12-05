@@ -1485,11 +1485,11 @@ impl RomultiApp {
                 crate::core::accounts::parse_cookie_lines(&raw)
             };
             if lines.is_empty() {
+                let cookie_empty = self.t("cookie_empty").to_string();
                 if let Modal::Add {
                     status, status_ok, ..
                 } = &mut self.modal
                 {
-                    let cookie_empty = self.t("cookie_empty").to_string();
                     *status = cookie_empty;
                     *status_ok = false;
                 }

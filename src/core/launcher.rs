@@ -169,7 +169,7 @@ pub fn launch(cookie: &str, target: &Target, player_exe: &str) -> LaunchOutcome 
                 PCWSTR(file.as_ptr()),
                 PCWSTR::null(),
                 PCWSTR::null(),
-                1, // SW_SHOWNORMAL
+                windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD(1), // SW_SHOWNORMAL
             )
         };
         if result.0 as usize > 32 {
@@ -181,7 +181,7 @@ pub fn launch(cookie: &str, target: &Target, player_exe: &str) -> LaunchOutcome 
             };
         }
         LaunchOutcome::fail(format!(
-            "RobloxPlayerBeta.exe не найден, протокол не сработал (ShellExecute={})",
+            "RobloxPlayerBeta.exe не найден, протокол не сработал (ShellExecute={:?})",
             result.0
         ))
     }

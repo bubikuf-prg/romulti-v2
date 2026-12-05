@@ -311,7 +311,7 @@ pub fn send_space_to_window(hwnd_usize: usize) -> bool {
     {
         use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::Input::KeyboardAndMouse::{
-            INPUT, INPUT_0, INPUT_KEYBOARD, KIBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+            INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
             SendInput, VIRTUAL_KEY,
         };
         use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
@@ -323,7 +323,7 @@ pub fn send_space_to_window(hwnd_usize: usize) -> bool {
         let down = INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
-                Ki: KIBDINPUT {
+                ki: KEYBDINPUT {
                     wVk: VIRTUAL_KEY(0x20),
                     wScan: VIRTUAL_KEY(0),
                     dwFlags: KEYBD_EVENT_FLAGS::default(),
@@ -335,7 +335,7 @@ pub fn send_space_to_window(hwnd_usize: usize) -> bool {
         let up = INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
-                Ki: KIBDINPUT {
+                ki: KEYBDINPUT {
                     wVk: VIRTUAL_KEY(0x20),
                     wScan: VIRTUAL_KEY(0),
                     dwFlags: KEYEVENTF_KEYUP,
