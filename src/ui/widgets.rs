@@ -17,11 +17,12 @@ pub fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
 /// Переключатель с анимированной ручкой. Возвращает true, если значение изменилось.
 pub fn toggle(ui: &mut Ui, id: &str, value: &mut bool, accent: Color32) -> bool {
     let size = egui::vec2(46.0, 26.0);
-    let (rect, resp) = ui.allocate_response(size, egui::Sense::click());
+    let resp = ui.allocate_response(size, egui::Sense::click());
+    let rect = resp.rect;
     let t = ui.ctx().animate_value_with_time(
         egui::Id::new(id),
         if *value { 1.0 } else { 0.0 },
-        std::time::Duration::from_millis(180),
+        0.18,
     );
     let mut changed = false;
     if resp.clicked() {
@@ -33,7 +34,7 @@ pub fn toggle(ui: &mut Ui, id: &str, value: &mut bool, accent: Color32) -> bool 
     }
     let painter = ui.painter();
     let bg = lerp_color(Color32::from_rgb(60, 64, 78), accent, t);
-    painter.rect_filled(rect, egui::CornerRadius::same(13.0), bg);
+    painter.rect_filled(rect, egui::CornerRadius::same(13), bg);
     let knob_x = rect.left() + 13.0 + t * (rect.width() - 26.0);
     painter.circle_filled(egui::pos2(knob_x, rect.center().y), 10.0, Color32::WHITE);
     changed
@@ -43,7 +44,8 @@ pub fn toggle(ui: &mut Ui, id: &str, value: &mut bool, accent: Color32) -> bool 
 pub fn slider(ui: &mut Ui, value: &mut f32, min: f32, max: f32, accent: Color32, track: Color32) -> bool {
     let width = ui.available_width().max(140.0);
     let size = egui::vec2(width, 26.0);
-    let (rect, resp) = ui.allocate_response(size, egui::Sense::click_and_drag());
+    let resp = ui.allocate_response(size, egui::Sense::click_and_drag());
+    let rect = resp.rect;
     let mut changed = false;
     if resp.dragged() || resp.clicked() {
         if let Some(pos) = resp.interact_pointer_pos() {
@@ -64,10 +66,10 @@ pub fn slider(ui: &mut Ui, value: &mut f32, min: f32, max: f32, accent: Color32,
         egui::vec2(rect.width(), 4.0),
     );
     let painter = ui.painter();
-    painter.rect_filled(track_rect, egui::CornerRadius::same(2.0), track);
+    painter.rect_filled(track_rect, egui::CornerRadius::same(2), track);
     let t = ((*value - min) / (max - min)).clamp(0.0, 1.0);
     let fill_rect = egui::Rect::from_min_size(track_rect.min, egui::vec2(track_rect.width() * t, 4.0));
-    painter.rect_filled(fill_rect, egui::CornerRadius::same(2.0), accent);
+    painter.rect_filled(fill_rect, egui::CornerRadius::same(2), accent);
     let knob_x = rect.left() + rect.width() * t;
     painter.circle_filled(egui::pos2(knob_x, track_y), 9.0, Color32::WHITE);
     painter.circle_stroke(egui::pos2(knob_x, track_y), 9.0, egui::Stroke::new(2.0, accent));
@@ -96,7 +98,7 @@ pub fn segmented(
                 } else {
                     colors.card_bg
                 })
-                .corner_radius(egui::CornerRadius::same(8.0))
+                .corner_radius(egui::CornerRadius::same(8))
                 .min_size(egui::vec2(0.0, 30.0));
             if ui.add(btn).clicked() {
                 result = Some(i);
@@ -108,7 +110,8 @@ pub fn segmented(
 
 /// Точка статуса с пульсацией (pulse: 0..1 — фаза).
 pub fn status_dot(ui: &mut Ui, color: Color32, pulse: f32) {
-    let (rect, _) = ui.allocate_response(egui::vec2(12.0, 12.0), egui::Sense::hover());
+    let resp = ui.allocate_response(egui::vec2(12.0, 12.0), egui::Sense::hover());
+    let rect = resp.rect;
     let c = rect.center();
     let r = 4.0 + pulse * 1.5;
     ui.painter().circle_filled(c, r, color);
@@ -121,7 +124,7 @@ pub fn primary_button(ui: &mut Ui, text: &str, accent: Color32, enabled: bool) -
             .strong(),
     )
     .fill(accent)
-    .corner_radius(egui::CornerRadius::same(10.0))
+    .corner_radius(egui::CornerRadius::same(10))
     .min_size(egui::vec2(0.0, 34.0));
     ui.add_enabled(enabled, btn).clicked()
 }
@@ -129,7 +132,7 @@ pub fn primary_button(ui: &mut Ui, text: &str, accent: Color32, enabled: bool) -
 pub fn ghost_button(ui: &mut Ui, text: &str, colors: &ThemeColors, enabled: bool) -> bool {
     let btn = egui::Button::new(egui::RichText::new(text).color(colors.text))
         .fill(colors.card_bg)
-        .corner_radius(egui::CornerRadius::same(10.0))
+        .corner_radius(egui::CornerRadius::same(10))
         .min_size(egui::vec2(0.0, 34.0));
     ui.add_enabled(enabled, btn).clicked()
 }
@@ -141,7 +144,7 @@ pub fn danger_button(ui: &mut Ui, text: &str, colors: &ThemeColors, enabled: boo
             .strong(),
     )
     .fill(colors.danger)
-    .corner_radius(egui::CornerRadius::same(10.0))
+    .corner_radius(egui::CornerRadius::same(10))
     .min_size(egui::vec2(0.0, 34.0));
     ui.add_enabled(enabled, btn).clicked()
 }

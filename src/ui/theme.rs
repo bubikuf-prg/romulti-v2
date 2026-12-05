@@ -154,7 +154,7 @@ pub fn apply(ctx: &Context, theme: Theme, accent: Accent) -> ThemeColors {
             v.window_fill = Color32::from_rgb(13, 18, 38);
             v.extreme_bg_color = Color32::from_rgb(7, 10, 20);
             v.faint_bg_color = Color32::from_rgb(20, 27, 51);
-            v.text_edit_bg_color = Color32::from_rgb(13, 18, 38);
+            v.text_edit_bg_color = Some(Color32::from_rgb(13, 18, 38));
             v
         }
     };
@@ -167,10 +167,10 @@ pub fn apply(ctx: &Context, theme: Theme, accent: Accent) -> ThemeColors {
         90,
     );
     visuals.hyperlink_color = accent_color;
-    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(10.0);
-    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(10.0);
-    visuals.widgets.active.corner_radius = egui::CornerRadius::same(10.0);
-    visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(10.0);
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(10);
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(10);
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(10);
+    visuals.widgets.noninteractive.corner_radius = egui::CornerRadius::same(10);
     visuals.widgets.inactive.weak_bg_fill = colors.card_bg;
     visuals.widgets.hovered.weak_bg_fill = colors.card_bg;
     visuals.widgets.active.weak_bg_fill = colors.card_bg;
@@ -179,7 +179,7 @@ pub fn apply(ctx: &Context, theme: Theme, accent: Accent) -> ThemeColors {
     visuals.widgets.hovered.bg_fill = colors.card_bg;
     visuals.widgets.active.bg_fill = colors.card_bg;
     visuals.widgets.noninteractive.bg_fill = colors.card_bg;
-    visuals.text_edit_bg_color = colors.card_bg;
+    visuals.text_edit_bg_color = Some(colors.card_bg);
     visuals.faint_bg_color = colors.card_bg;
 
     ctx.set_visuals(visuals);

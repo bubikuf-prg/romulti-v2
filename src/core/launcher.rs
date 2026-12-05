@@ -154,7 +154,7 @@ pub fn launch(cookie: &str, target: &Target, player_exe: &str) -> LaunchOutcome 
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::WindowsAndMessaging::ShellExecuteW;
+        use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::core::PCWSTR;
 
         fn wide(s: &str) -> Vec<u16> {

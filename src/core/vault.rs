@@ -1,88 +1,118 @@
-//! Шифрование хранилища аккаунтов через Windows DPAPI (CryptProtectData).
+//! DPAPI-шифрование хранилища аккаунтов.
 //!
-//! На Windows куки хранятся зашифрованными DPAPI в области CurrentUser:
-//! расшифровать их может только тот же пользователь Windows на том же ПК.
-//! Файл нельзя просто скопировать на другой компьютер.
-//! Если DPAPI недоступен, мы возвращаем ошибку, а не пишем открытый текст.
+//! `CryptProtectData` / `CryptUnprotectData` вызываются напрямую через FFI
+//! (линкуемся с `crypt32.dll`), чтобы не тянуть тяжёлые фичи `windows`.
+//! Ключ привязан к текущему пользователю Windows (CurrentUser scope) —
+//! файл можно расшифровать только на том же ПК и под тем же пользователем.
+
+use std::ffi::c_void;
+
+#[repr(C)]
+struct DataBlob {
+    cb_data: u32,
+    pb_data: *mut u8,
+}
+
+#[link(name = "crypt32")]
+unsafe extern "system" {
+    fn CryptProtectData(
+        data_in: *const DataBlob,
+        sz_data_descr: *const u16,
+        optional_entropy: *const DataBlob,
+        reserved: *mut c_void,
+        prompt_struct: *const c_void,
+        dw_flags: u32,
+        data_out: *mut DataBlob,
+    ) -> i32;
+
+    fn CryptUnprotectData(
+        data_in: *const DataBlob,
+        sz_data_descr: *mut *mut u16,
+        optional_entropy: *const DataBlob,
+        reserved: *mut c_void,
+        prompt_struct: *const c_void,
+        dw_flags: u32,
+        data_out: *mut DataBlob,
+    ) -> i32;
+
+    fn LocalFree(hmem: *mut c_void) -> *mut c_void;
+}
+
+const CRYPTPROTECT_UI_FORBIDDEN: u32 = 0x1;
 
 /// Зашифровать данные (DPAPI, CurrentUser).
-#[cfg(windows)]
-pub fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
-    use windows::Win32::Foundation::HLOCAL;
-    use windows::Win32::Security::Cryptography::{CryptProtectData, DATA_BLOB};
-    use windows::Win32::System::Memory::LocalFree;
-
-    let in_blob = DATA_BLOB {
-        cbData: data.len() as u32,
-        pbData: data.as_ptr() as *mut u8,
-    };
-    let mut out_blob = DATA_BLOB {
-        cbData: 0,
-        pbData: std::ptr::null_mut(),
-    };
-    let result = unsafe {
-        CryptProtectData(
-            &in_blob,
-            None,
-            None,
-            None,
-            None,
-            0,
-            &mut out_blob,
-        )
-    };
-    result.map_err(|e| format!("DPAPI protect: {e}"))?;
-    let out = unsafe {
-        std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize).to_vec()
-    };
+pub fn encrypt(plain: &[u8]) -> Result<Vec<u8>, String> {
     unsafe {
-        let _ = LocalFree(HLOCAL(out_blob.pbData as isize));
+        let input = DataBlob {
+            cb_data: plain.len() as u32,
+            pb_data: plain.as_ptr() as *mut u8,
+        };
+        let mut output = DataBlob {
+            cb_data: 0,
+            pb_data: std::ptr::null_mut(),
+        };
+        let ok = CryptProtectData(
+            &input,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut output,
+        );
+        if ok == 0 {
+            return Err("CryptProtectData failed".to_string());
+        }
+        let result = std::slice::from_raw_parts(output.pb_data, output.cb_data as usize).to_vec();
+        LocalFree(output.pb_data as *mut c_void);
+        Ok(result)
     }
-    Ok(out)
 }
 
 /// Расшифровать данные (DPAPI, CurrentUser).
-#[cfg(windows)]
-pub fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
-    use windows::Win32::Foundation::HLOCAL;
-    use windows::Win32::Security::Cryptography::{CryptUnprotectData, DATA_BLOB};
-    use windows::Win32::System::Memory::LocalFree;
-
-    let in_blob = DATA_BLOB {
-        cbData: data.len() as u32,
-        pbData: data.as_ptr() as *mut u8,
-    };
-    let mut out_blob = DATA_BLOB {
-        cbData: 0,
-        pbData: std::ptr::null_mut(),
-    };
-    let result = unsafe {
-        CryptUnprotectData(
-            &in_blob,
-            None,
-            None,
-            None,
-            None,
-            0,
-            &mut out_blob,
-        )
-    };
-    result.map_err(|e| format!("DPAPI unprotect: {e}"))?;
-    let out = unsafe {
-        std::slice::from_raw_parts(out_blob.pbData, out_blob.cbData as usize).to_vec()
-    };
+pub fn decrypt(cipher: &[u8]) -> Result<Vec<u8>, String> {
     unsafe {
-        let _ = LocalFree(HLOCAL(out_blob.pbData as isize));
+        let input = DataBlob {
+            cb_data: cipher.len() as u32,
+            pb_data: cipher.as_ptr() as *mut u8,
+        };
+        let mut output = DataBlob {
+            cb_data: 0,
+            pb_data: std::ptr::null_mut(),
+        };
+        let ok = CryptUnprotectData(
+            &input,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            CRYPTPROTECT_UI_FORBIDDEN,
+            &mut output,
+        );
+        if ok == 0 {
+            return Err("CryptUnprotectData failed".to_string());
+        }
+        let result = std::slice::from_raw_parts(output.pb_data, output.cb_data as usize).to_vec();
+        LocalFree(output.pb_data as *mut c_void);
+        Ok(result)
     }
-    Ok(out)
 }
 
-#[cfg(not(windows))]
-pub fn protect(_data: &[u8]) -> Result<Vec<u8>, String> {
-    Err("DPAPI доступен только на Windows".to_string())
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[cfg(not(windows))]
-pub fn unprotect(_data: &[u8]) -> Result<Vec<u8>, String> {
-    Err("DPAPI доступен только на Windows".to_string())
+    #[test]
+    fn roundtrip() {
+        let data = b"hello romulti";
+        let enc = encrypt(data).unwrap();
+        assert_ne!(enc, data);
+        let dec = decrypt(&enc).unwrap();
+        assert_eq!(dec, data);
+    }
+
+    #[test]
+    fn decrypt_garbage_fails() {
+        assert!(decrypt(b"not encrypted at all").is_err());
+    }
 }

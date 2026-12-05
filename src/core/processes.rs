@@ -209,7 +209,7 @@ fn pid_stats(pid: u32) -> (f64, f32) {
 pub fn list_roblox_pids() -> Vec<u32> {
     #[cfg(windows)]
     {
-        use windows::Win32::Foundation::{CloseHandle, HMODULE, PWSTR};
+        use windows::Win32::Foundation::{CloseHandle, HMODULE};
         use windows::Win32::System::ProcessStatus::{EnumProcesses, GetModuleBaseNameW};
         use windows::Win32::System::Threading::{
             OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -217,7 +217,8 @@ pub fn list_roblox_pids() -> Vec<u32> {
         unsafe {
             let mut arr = vec![0u32; 4096];
             let mut needed: u32 = 0;
-            if EnumProcesses(&mut arr, &mut needed).is_err() {
+            let cb = (arr.len() * 4) as u32;
+            if EnumProcesses(arr.as_mut_ptr(), cb, &mut needed).is_err() {
                 return Vec::new();
             }
             let count = (needed as usize / 4).min(arr.len());
@@ -230,8 +231,7 @@ pub fn list_roblox_pids() -> Vec<u32> {
                     continue;
                 };
                 let mut buf = vec![0u16; 260];
-                let found = GetModuleBaseNameW(h, HMODULE::default(), PWSTR(buf.as_mut_ptr()), 260)
-                    .is_ok();
+                let found = GetModuleBaseNameW(h, HMODULE::default(), &mut buf) > 0;
                 let _ = CloseHandle(h);
                 if found {
                     let name = String::from_utf16_lossy(&buf);
@@ -267,8 +267,7 @@ pub fn discover_new_pid(before: &[u32], timeout_secs: u64) -> Option<u32> {
 #[cfg(windows)]
 static ENUM_TARGET_PID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 #[cfg(windows)]
-static ENUM_FOUND_HWND: std::sync::Mutex<Option<windows::Win32::Foundation::HWND>> =
-    std::sync::Mutex::new(None);
+static ENUM_FOUND_HWND: std::sync::Mutex<Option<isize>> = std::sync::Mutex::new(None);
 
 #[cfg(windows)]
 unsafe extern "system" fn enum_windows_cb(
@@ -281,7 +280,7 @@ unsafe extern "system" fn enum_windows_cb(
     let mut wpid: u32 = 0;
     GetWindowThreadProcessId(hwnd, Some(&mut wpid));
     if wpid == target && IsWindowVisible(hwnd).0 != 0 {
-        *ENUM_FOUND_HWND.lock().unwrap() = Some(hwnd);
+        *ENUM_FOUND_HWND.lock().unwrap() = Some(hwnd.0 as isize);
         return BOOL(0);
     }
     BOOL(1)
@@ -297,10 +296,7 @@ pub fn find_window_for_pid(pid: u32) -> Option<usize> {
         unsafe {
             let _ = EnumWindows(Some(enum_windows_cb), windows::Win32::Foundation::LPARAM(0));
         }
-        ENUM_FOUND_HWND
-            .lock()
-            .unwrap()
-            .map(|h| h.0 as usize)
+        ENUM_FOUND_HWND.lock().unwrap().map(|h| h as usize)
     }
     #[cfg(not(windows))]
     {
@@ -314,11 +310,12 @@ pub fn send_space_to_window(hwnd_usize: usize) -> bool {
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::HWND;
-        use windows::Win32::UI::Input::KeyboardAndMouse::{KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY};
-        use windows::Win32::UI::WindowsAndMessaging::{
-            INPUT, INPUT_0, INPUT_KEYBOARD, KIBDINPUT, SendInput, SetForegroundWindow,
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            INPUT, INPUT_0, INPUT_KEYBOARD, KIBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+            SendInput, VIRTUAL_KEY,
         };
-        let hwnd = HWND(hwnd_usize as isize);
+        use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+        let hwnd = HWND(hwnd_usize as *mut std::ffi::c_void);
         unsafe {
             SetForegroundWindow(hwnd);
         }
@@ -372,7 +369,7 @@ pub fn arrange_windows(pids: &[u32], cols: usize) -> usize {
         let hwnds: Vec<HWND> = pids
             .iter()
             .filter_map(|p| find_window_for_pid(*p))
-            .map(|h| HWND(h as isize))
+            .map(|h| HWND(h as *mut std::ffi::c_void))
             .collect();
         if hwnds.is_empty() {
             return 0;

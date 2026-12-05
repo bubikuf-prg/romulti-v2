@@ -312,6 +312,7 @@ impl RomultiApp {
         let label = target.label();
         let place_id = target.place_id;
         let id = account_id.to_string();
+        let label_for_log = label.clone();
         std::thread::spawn(move || {
             let outcome = launcher::launch(&cookie, &target, &player_exe);
             let _ = tx.send(AppEvent::LaunchDone {
@@ -323,7 +324,7 @@ impl RomultiApp {
             });
         });
         self.sound.launch();
-        logger::info(&format!("Запуск {} -> {}", acc.title(), label));
+        logger::info(&format!("Запуск {} -> {}", acc.title(), label_for_log));
     }
 
     fn launch_selected(&mut self) {
@@ -418,13 +419,11 @@ impl RomultiApp {
                 self.spawn_refresh();
             }
             AppEvent::ValidationDone { added, failed } => {
+                let added_ok = self.t("added_ok").to_string();
+                let added_fail = self.t("added_fail").to_string();
                 if let Modal::Add { busy, status, status_ok, .. } = &mut self.modal {
                     *busy = false;
-                    *status = format!(
-                        "{}: {added} · {}: {failed}",
-                        self.t("added_ok"),
-                        self.t("added_fail")
-                    );
+                    *status = format!("{added_ok}: {added} · {added_fail}: {failed}");
                     *status_ok = failed == 0;
                 }
                 if added > 0 {
@@ -528,7 +527,11 @@ impl eframe::App for RomultiApp {
                     [rgba.width() as usize, rgba.height() as usize],
                     rgba.as_raw(),
                 );
-                let tex = ctx.load_texture(color, egui::TextureOptions::default());
+                let tex = ctx.load_texture(
+                    format!("avatar-{uid}"),
+                    color,
+                    egui::TextureOptions::default(),
+                );
                 self.avatars.insert(uid, tex);
             }
         }
@@ -610,8 +613,8 @@ impl RomultiApp {
                 ui.add_space(14.0);
                 // Логотип: два перекрывающихся квадрата (мульти-инстанс).
                 ui.horizontal(|ui| {
-                    let (rect, _) =
-                        ui.allocate_response(egui::vec2(36.0, 36.0), egui::Sense::hover());
+                    let resp = ui.allocate_response(egui::vec2(36.0, 36.0), egui::Sense::hover());
+                    let rect = resp.rect;
                     let painter = ui.painter();
                     let back = egui::Rect::from_min_size(
                         rect.min + egui::vec2(9.0, 0.0),
@@ -623,7 +626,7 @@ impl RomultiApp {
                     );
                     painter.rect_filled(
                         back,
-                        egui::CornerRadius::same(7.0),
+                        egui::CornerRadius::same(7),
                         Color32::from_rgba_unmultiplied(
                             colors.accent.r(),
                             colors.accent.g(),
@@ -631,7 +634,7 @@ impl RomultiApp {
                             110,
                         ),
                     );
-                    painter.rect_filled(front, egui::CornerRadius::same(7.0), colors.accent);
+                    painter.rect_filled(front, egui::CornerRadius::same(7), colors.accent);
                     ui.label(
                         egui::RichText::new("RoMulti")
                             .size(20.0)
@@ -658,7 +661,7 @@ impl RomultiApp {
                         egui::RichText::new(label).color(text_color).strong(),
                     )
                     .fill(fill)
-                    .corner_radius(egui::CornerRadius::same(10.0))
+                    .corner_radius(egui::CornerRadius::same(10))
                     .min_size(egui::vec2(ui.available_width(), 38.0));
                     if ui.add(btn).clicked() {
                         if self.page != page {
@@ -796,8 +799,9 @@ impl RomultiApp {
                     self.sound.click();
                 }
                 ui.add_space(10.0);
+                let search_hint = self.t("search_hint").to_string();
                 let search = egui::TextEdit::singleline(&mut self.search)
-                    .hint_text(self.t("search_hint"))
+                    .hint_text(search_hint)
                     .desired_width(240.0);
                 ui.add(search);
             });
@@ -891,8 +895,9 @@ impl RomultiApp {
                     .size(13.0)
                     .color(colors.muted),
             );
+            let launch_hint = self.t("launch_hint").to_string();
             let edit = egui::TextEdit::singleline(&mut self.target_input)
-                .hint_text(self.t("launch_hint"))
+                .hint_text(launch_hint)
                 .desired_width(ui.available_width().max(200.0));
             ui.add(edit);
         });
@@ -928,7 +933,7 @@ impl RomultiApp {
 
         egui::Frame::NONE
             .fill(colors.card_bg)
-            .corner_radius(egui::CornerRadius::same(14.0))
+            .corner_radius(egui::CornerRadius::same(14))
             .inner_margin(egui::Margin::same(14))
             .stroke(egui::Stroke::new(border_w, border))
             .show(ui, |ui| {
@@ -938,7 +943,7 @@ impl RomultiApp {
                     if let Some(uid) = acc.user_id {
                         if let Some(tex) = self.avatars.get(&uid) {
                             let tex_id = tex.id();
-                            ui.add(egui::Image::new(tex_id, egui::vec2(56.0, 56.0)));
+                            ui.add(egui::Image::new((tex_id, egui::vec2(56.0, 56.0))));
                         } else {
                             self.draw_avatar_placeholder(ui);
                         }
@@ -963,7 +968,7 @@ impl RomultiApp {
                                 egui::RichText::new(star).color(star_color).size(16.0),
                             )
                             .fill(colors.card_bg)
-                            .corner_radius(egui::CornerRadius::same(6.0));
+                            .corner_radius(egui::CornerRadius::same(6));
                             if ui.add(star_btn).clicked() {
                                 do_fav = true;
                             }
@@ -1102,16 +1107,17 @@ impl RomultiApp {
 
     fn draw_avatar_placeholder(&self, ui: &mut Ui) {
         let colors = self.colors;
-        let (rect, _) = ui.allocate_response(egui::vec2(56.0, 56.0), egui::Sense::hover());
+        let resp = ui.allocate_response(egui::vec2(56.0, 56.0), egui::Sense::hover());
+        let rect = resp.rect;
         let painter = ui.painter();
-        painter.rect_filled(rect, egui::CornerRadius::same(12.0), colors.card_border);
+        painter.rect_filled(rect, egui::CornerRadius::same(12), colors.card_border);
         let c = rect.center();
         painter.circle_filled(c + egui::vec2(0.0, -6.0), 10.0, colors.muted);
         let shoulders = egui::Rect::from_min_size(
             egui::pos2(rect.left() + 12.0, rect.bottom() - 16.0),
             egui::vec2(32.0, 14.0),
         );
-        painter.rect_filled(shoulders, egui::CornerRadius::same(7.0), colors.muted);
+        painter.rect_filled(shoulders, egui::CornerRadius::same(7), colors.muted);
     }
 
     // ------------------------------------------------------------- настройки
@@ -1298,8 +1304,9 @@ impl RomultiApp {
                 ui.horizontal(|ui| {
                     for acc in Accent::all() {
                         let selected = self.settings.accent == acc.as_str();
-                        let (rect, resp) =
+                        let resp =
                             ui.allocate_response(egui::vec2(30.0, 30.0), egui::Sense::click());
+                        let rect = resp.rect;
                         let painter = ui.painter();
                         painter.circle_filled(rect.center(), 12.0, acc.color());
                         if selected {
@@ -1482,7 +1489,8 @@ impl RomultiApp {
                     status, status_ok, ..
                 } = &mut self.modal
                 {
-                    *status = self.t("cookie_empty").to_string();
+                    let cookie_empty = self.t("cookie_empty").to_string();
+                    *status = cookie_empty;
                     *status_ok = false;
                 }
                 self.sound.error();

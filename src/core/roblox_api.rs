@@ -11,7 +11,7 @@ fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
         ureq::Agent::new_with_config(
-            ureq::Config::builder()
+            ureq::config::Config::builder()
                 .http_status_as_error(false)
                 .timeout_global(Some(std::time::Duration::from_secs(20)))
                 .build(),
@@ -26,7 +26,7 @@ pub fn http_get(url: &str, cookie: Option<&str>) -> Option<(u16, Vec<(String, St
         req = req.header("Cookie", format!(".ROBLOSECURITY={c}"));
     }
     let mut resp = req.call().ok()?;
-    let status = resp.status();
+    let status = resp.status().as_u16();
     let headers: Vec<(String, String)> = resp
         .headers()
         .iter()
@@ -56,7 +56,7 @@ pub fn http_post_json(
         req = req.header("Cookie", format!(".ROBLOSECURITY={c}"));
     }
     let mut resp = req.send(bytes).ok()?;
-    let status = resp.status();
+    let status = resp.status().as_u16();
     let headers: Vec<(String, String)> = resp
         .headers()
         .iter()

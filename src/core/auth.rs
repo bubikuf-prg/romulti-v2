@@ -12,7 +12,7 @@ const URL: &str = "https://auth.roblox.com/v1/authentication-ticket/";
 
 fn post(cookie: &str, csrf: Option<&str>) -> Result<(u16, Vec<(String, String)>), String> {
     let agent = ureq::Agent::new_with_config(
-        ureq::Config::builder()
+        ureq::config::Config::builder()
             .http_status_as_error(false)
             .timeout_global(Some(std::time::Duration::from_secs(20)))
             .build(),
@@ -28,7 +28,7 @@ fn post(cookie: &str, csrf: Option<&str>) -> Result<(u16, Vec<(String, String)>)
             .header("RBXAuthenticationNegotiation", "1");
     }
     let resp = req.send(Vec::<u8>::new()).map_err(|e| format!("Сеть: {e}"))?;
-    let status = resp.status();
+    let status = resp.status().as_u16();
     let headers: Vec<(String, String)> = resp
         .headers()
         .iter()

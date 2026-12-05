@@ -103,7 +103,7 @@ impl Drop for MutexHolder {
 #[cfg(windows)]
 fn run_holder(stop_rx: Receiver<()>, status_tx: Sender<MutexStatus>) {
     use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE};
-    use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex};
+    use windows::Win32::System::Threading::CreateMutexW;
     use windows::core::PCWSTR;
 
     let mut handles: Vec<HANDLE> = Vec::new();
