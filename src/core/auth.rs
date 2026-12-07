@@ -24,7 +24,11 @@ fn post(cookie: &str, csrf: Option<&str>) -> Result<(u16, Headers, String), Stri
         .header("User-Agent", USER_AGENT)
         .header("Cookie", format!(".ROBLOSECURITY={cookie}"))
         .header("Accept", "application/json")
-        .header("Content-Type", "application/json");
+        .header("Content-Type", "application/json")
+        // Roblox's ticket endpoint rejects requests whose referrer is absent
+        // or outside Roblox (UrlReferrer validation).
+        .header("Origin", "https://www.roblox.com")
+        .header("Referer", "https://www.roblox.com/");
     if let Some(token) = csrf {
         req = req
             .header("X-CSRF-TOKEN", token)
