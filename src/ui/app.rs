@@ -608,98 +608,101 @@ impl RomultiApp {
     fn draw_sidebar(&mut self, ctx: &Context) {
         let colors = self.colors;
         egui::SidePanel::left("sidebar")
-            .exact_width(212.0)
+            .exact_width(226.0)
+            .frame(egui::Frame::NONE.fill(colors.sidebar_bg).inner_margin(egui::Margin {
+                left: 16, right: 16, top: 18, bottom: 14,
+            }))
             .show(ctx, |ui| {
-                ui.add_space(14.0);
-                // Логотип: два перекрывающихся квадрата (мульти-инстанс).
+                // Brand block: high-contrast mark, restrained wordmark, version tag.
                 ui.horizontal(|ui| {
-                    let resp = ui.allocate_response(egui::vec2(36.0, 36.0), egui::Sense::hover());
-                    let rect = resp.rect;
+                    let (rect, _) = ui.allocate_exact_size(egui::vec2(42.0, 42.0), egui::Sense::hover());
                     let painter = ui.painter();
-                    let back = egui::Rect::from_min_size(
-                        rect.min + egui::vec2(9.0, 0.0),
-                        egui::vec2(26.0, 26.0),
-                    );
-                    let front = egui::Rect::from_min_size(
-                        rect.min + egui::vec2(0.0, 9.0),
-                        egui::vec2(26.0, 26.0),
+                    painter.rect_filled(rect, egui::CornerRadius::same(13), colors.accent);
+                    painter.rect_filled(
+                        egui::Rect::from_min_size(rect.min + egui::vec2(9.0, 8.0), egui::vec2(18.0, 18.0)),
+                        egui::CornerRadius::same(5),
+                        Color32::WHITE,
                     );
                     painter.rect_filled(
-                        back,
-                        egui::CornerRadius::same(7),
-                        Color32::from_rgba_unmultiplied(
-                            colors.accent.r(),
-                            colors.accent.g(),
-                            colors.accent.b(),
-                            110,
-                        ),
+                        egui::Rect::from_min_size(rect.min + egui::vec2(16.0, 16.0), egui::vec2(17.0, 17.0)),
+                        egui::CornerRadius::same(5),
+                        colors.accent,
                     );
-                    painter.rect_filled(front, egui::CornerRadius::same(7), colors.accent);
-                    ui.label(
-                        egui::RichText::new("RoMulti")
-                            .size(20.0)
-                            .strong()
-                            .color(colors.text),
-                    );
+                    ui.add_space(4.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new("RoMulti").size(20.0).strong().color(colors.text));
+                        ui.label(egui::RichText::new("ACCOUNT STUDIO").size(9.0).strong().color(colors.muted));
+                    });
                 });
-                ui.add_space(22.0);
+                ui.add_space(34.0);
+                ui.label(egui::RichText::new(if self.lang() == Lang::Ru { "РАБОЧЕЕ ПРОСТРАНСТВО" } else { "WORKSPACE" })
+                    .size(9.0).strong().color(colors.muted));
+                ui.add_space(10.0);
 
                 let items = [
-                    (Page::Accounts, self.t("nav_accounts")),
-                    (Page::Settings, self.t("nav_settings")),
-                    (Page::Log, self.t("nav_log")),
+                    (Page::Accounts, "▦", self.t("nav_accounts")),
+                    (Page::Settings, "◈", self.t("nav_settings")),
+                    (Page::Log, "≡", self.t("nav_log")),
                 ];
-                for (page, label) in items {
+                for (page, icon, label) in items {
                     let active = self.page == page;
                     let fill = if active {
-                        widgets::lerp_color(colors.sidebar_bg, colors.accent, 0.22)
+                        widgets::lerp_color(colors.sidebar_bg, colors.accent, 0.20)
                     } else {
                         colors.sidebar_bg
                     };
-                    let text_color = if active { colors.text } else { colors.muted };
-                    let btn = egui::Button::new(
-                        egui::RichText::new(label).color(text_color).strong(),
+                    let tint = if active { colors.text } else { colors.muted };
+                    let button = egui::Button::new(
+                        egui::RichText::new(format!("{icon}     {label}"))
+                            .size(14.0).color(tint).strong(),
                     )
                     .fill(fill)
-                    .corner_radius(egui::CornerRadius::same(10))
-                    .min_size(egui::vec2(ui.available_width(), 38.0));
-                    if ui.add(btn).clicked() {
-                        if self.page != page {
-                            self.page = page;
-                            self.page_changed_at = Instant::now();
-                            self.sound.click();
-                        }
+                    .stroke(egui::Stroke::new(1.0, if active {
+                        Color32::from_rgba_unmultiplied(colors.accent.r(), colors.accent.g(), colors.accent.b(), 70)
+                    } else { colors.sidebar_bg }))
+                    .corner_radius(egui::CornerRadius::same(11))
+                    .min_size(egui::vec2(ui.available_width(), 44.0));
+                    let response = ui.add(button);
+                    if active {
+                        let indicator = egui::Rect::from_min_size(
+                            egui::pos2(response.rect.left() + 1.0, response.rect.top() + 11.0),
+                            egui::vec2(3.0, response.rect.height() - 22.0),
+                        );
+                        ui.painter().rect_filled(indicator, egui::CornerRadius::same(2), colors.accent);
                     }
-                    ui.add_space(4.0);
+                    if response.clicked() && self.page != page {
+                        self.page = page;
+                        self.page_changed_at = Instant::now();
+                        self.sound.click();
+                    }
+                    ui.add_space(5.0);
                 }
 
-                ui.add_space(10.0);
-                ui.separator();
-                ui.add_space(10.0);
-
-                // Статус мульти-инстанса.
-                let (dot, text) = match self.mutex.status {
-                    MutexStatus::On => (colors.success, self.t("multi_on")),
-                    MutexStatus::Off => (colors.muted, self.t("multi_off")),
-                    MutexStatus::Conflict => (colors.danger, self.t("multi_conflict")),
-                    MutexStatus::Unsupported => (colors.muted, self.t("multi_off")),
-                };
-                ui.horizontal(|ui| {
-                    widgets::status_dot(ui, dot, 0.0);
-                    ui.label(
-                        egui::RichText::new(format!("{}: {text}", self.t("multi_status_word")))
-                            .size(12.0)
-                            .color(colors.muted),
-                    );
-                });
-
-                // Версия внизу.
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    ui.label(
-                        egui::RichText::new(format!("v{VERSION}"))
-                            .size(11.0)
-                            .color(colors.muted),
-                    );
+                    ui.label(egui::RichText::new(format!("v{VERSION}  ·  native edition"))
+                        .size(10.0).color(colors.muted));
+                    ui.add_space(12.0);
+                    let (dot, text, detail) = match self.mutex.status {
+                        MutexStatus::On => (colors.success, self.t("multi_on"), if self.lang() == Lang::Ru { "готово к запуску" } else { "ready to launch" }),
+                        MutexStatus::Off => (colors.muted, self.t("multi_off"), if self.lang() == Lang::Ru { "один клиент" } else { "single client" }),
+                        MutexStatus::Conflict => (colors.danger, self.t("multi_conflict"), if self.lang() == Lang::Ru { "проверьте процессы" } else { "check running clients" }),
+                        MutexStatus::Unsupported => (colors.muted, self.t("multi_off"), if self.lang() == Lang::Ru { "только Windows" } else { "Windows only" }),
+                    };
+                    egui::Frame::NONE
+                        .fill(colors.card_bg)
+                        .stroke(egui::Stroke::new(1.0, colors.card_border))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .inner_margin(egui::Margin::same(12))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                widgets::status_dot(ui, dot, 0.0);
+                                ui.label(egui::RichText::new(self.t("multi_status_word")).size(10.0).color(colors.muted));
+                            });
+                            ui.add_space(4.0);
+                            ui.label(egui::RichText::new(text).size(13.0).strong().color(colors.text));
+                            ui.label(egui::RichText::new(detail).size(10.0).color(colors.muted));
+                        });
+                    ui.add_space(16.0);
                 });
             });
     }
@@ -735,34 +738,45 @@ impl RomultiApp {
 
     fn draw_topbar(&mut self, ui: &mut Ui) {
         let colors = self.colors;
-        let title = match self.page {
-            Page::Accounts => self.t("accounts_title"),
-            Page::Settings => self.t("settings_title"),
-            Page::Log => self.t("log_title"),
+        let (title, subtitle) = match self.page {
+            Page::Accounts => (
+                self.t("accounts_title"),
+                if self.lang() == Lang::Ru { "Все игровые сессии — в одном месте" } else { "All your game sessions, in one place" },
+            ),
+            Page::Settings => (
+                self.t("settings_title"),
+                if self.lang() == Lang::Ru { "Настрой приложение под себя" } else { "Make the app work your way" },
+            ),
+            Page::Log => (
+                self.t("log_title"),
+                if self.lang() == Lang::Ru { "События и диагностика приложения" } else { "App events and diagnostics" },
+            ),
         };
+
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new(title).size(22.0).strong().color(colors.text));
+            ui.vertical(|ui| {
+                ui.label(egui::RichText::new(title).size(26.0).strong().color(colors.text));
+                ui.label(egui::RichText::new(subtitle).size(12.0).color(colors.muted));
+            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 match self.page {
                     Page::Accounts => {
+                        if widgets::primary_button(ui, self.t("add_account"), colors.accent, true) {
+                            self.open_modal(Modal::Add {
+                                text: String::new(), status: String::new(), status_ok: true,
+                                busy: false, show_help: false,
+                            });
+                            self.sound.click();
+                        }
                         if widgets::ghost_button(ui, self.t("arrange"), &colors, true) {
                             self.arrange();
                         }
                         if widgets::ghost_button(ui, self.t("close_all"), &colors, true) {
                             self.close_all();
                         }
-                        if widgets::ghost_button(ui, self.t("launch_selected"), &colors, true) {
+                        if widgets::ghost_button(ui, self.t("launch_selected"), &colors, !self.selected.is_empty()) {
                             self.launch_selected();
-                        }
-                        if widgets::primary_button(ui, self.t("add_account"), colors.accent, true) {
-                            self.open_modal(Modal::Add {
-                                text: String::new(),
-                                status: String::new(),
-                                status_ok: true,
-                                busy: false,
-                                show_help: false,
-                            });
-                            self.sound.click();
                         }
                     }
                     Page::Log => {
@@ -776,35 +790,48 @@ impl RomultiApp {
                 }
             });
         });
+
         if self.page == Page::Accounts {
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                let filters = [
-                    (Filter::All, self.t("filter_all")),
-                    (Filter::Running, self.t("filter_running")),
-                    (Filter::Favorites, self.t("filter_fav")),
-                ];
-                let sel = match self.filter {
-                    Filter::All => 0,
-                    Filter::Running => 1,
-                    Filter::Favorites => 2,
-                };
-                let labels: Vec<&str> = filters.iter().map(|(_, l)| *l).collect();
-                if let Some(i) = widgets::segmented(ui, &labels, sel, &colors) {
-                    self.filter = match i {
-                        1 => Filter::Running,
-                        2 => Filter::Favorites,
-                        _ => Filter::All,
-                    };
-                    self.sound.click();
-                }
-                ui.add_space(10.0);
-                let search_hint = self.t("search_hint").to_string();
-                let search = egui::TextEdit::singleline(&mut self.search)
-                    .hint_text(search_hint)
-                    .desired_width(240.0);
-                ui.add(search);
-            });
+            let search_hint = self.t("search_hint").to_string();
+            ui.add_space(16.0);
+            egui::Frame::NONE
+                .fill(colors.card_bg)
+                .stroke(egui::Stroke::new(1.0, colors.card_border))
+                .corner_radius(egui::CornerRadius::same(12))
+                .inner_margin(egui::Margin::symmetric(10, 8))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        let filters = [
+                            (Filter::All, self.t("filter_all")),
+                            (Filter::Running, self.t("filter_running")),
+                            (Filter::Favorites, self.t("filter_fav")),
+                        ];
+                        let selected = match self.filter {
+                            Filter::All => 0,
+                            Filter::Running => 1,
+                            Filter::Favorites => 2,
+                        };
+                        let labels: Vec<&str> = filters.iter().map(|(_, label)| *label).collect();
+                        if let Some(index) = widgets::segmented(ui, &labels, selected, &colors) {
+                            self.filter = match index {
+                                1 => Filter::Running,
+                                2 => Filter::Favorites,
+                                _ => Filter::All,
+                            };
+                            self.sound.click();
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            ui.add(egui::TextEdit::singleline(&mut self.search)
+                                .hint_text(search_hint)
+                                .desired_width(220.0));
+                        });
+                    });
+                });
+            ui.add_space(14.0);
+        } else {
+            ui.add_space(12.0);
+            ui.separator();
+            ui.add_space(8.0);
         }
     }
 
@@ -863,6 +890,45 @@ impl RomultiApp {
             self.draw_launch_bar(ui);
             return;
         }
+
+        let running_count = self.tracker.tracked_pids().len();
+        let favorite_count = self.store.accounts.iter().filter(|account| account.favorite).count();
+        let summary_labels = if self.lang() == Lang::Ru {
+            ["АККАУНТОВ", "ЗАПУЩЕНО", "ИЗБРАННОЕ"]
+        } else {
+            ["ACCOUNTS", "RUNNING", "FAVORITES"]
+        };
+        let summary_values = [
+            self.store.accounts.len().to_string(),
+            running_count.to_string(),
+            favorite_count.to_string(),
+        ];
+        let summary_colors = [colors.accent, colors.success, colors.warning];
+        let tile_width = ((ui.available_width() - 24.0) / 3.0).max(150.0);
+        ui.horizontal(|ui| {
+            for index in 0..3 {
+                egui::Frame::NONE
+                    .fill(colors.card_bg)
+                    .stroke(egui::Stroke::new(1.0, colors.card_border))
+                    .corner_radius(egui::CornerRadius::same(13))
+                    .inner_margin(egui::Margin::symmetric(15, 12))
+                    .show(ui, |ui| {
+                        ui.set_min_width(tile_width - 30.0);
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new(&summary_values[index]).size(22.0).strong().color(colors.text));
+                                ui.label(egui::RichText::new(summary_labels[index]).size(9.0).strong().color(colors.muted));
+                            });
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                let (rect, _) = ui.allocate_exact_size(egui::vec2(8.0, 28.0), egui::Sense::hover());
+                                ui.painter().rect_filled(rect, egui::CornerRadius::same(4), summary_colors[index]);
+                            });
+                        });
+                    });
+                ui.add_space(8.0);
+            }
+        });
+        ui.add_space(14.0);
 
         let card_w = 330.0;
         let gap = 12.0;

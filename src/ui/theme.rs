@@ -104,15 +104,15 @@ impl ThemeColors {
         match theme {
             Theme::Dark => ThemeColors {
                 accent,
-                card_bg: Color32::from_rgb(23, 26, 33),
-                card_border: Color32::from_rgb(35, 39, 51),
-                sidebar_bg: Color32::from_rgb(18, 20, 26),
-                text: Color32::from_rgb(232, 234, 240),
-                muted: Color32::from_rgb(138, 144, 166),
-                success: Color32::from_rgb(52, 211, 153),
-                warning: Color32::from_rgb(251, 191, 36),
-                danger: Color32::from_rgb(248, 113, 113),
-                track: Color32::from_rgb(60, 64, 78),
+                card_bg: Color32::from_rgb(20, 24, 33),
+                card_border: Color32::from_rgb(39, 46, 61),
+                sidebar_bg: Color32::from_rgb(13, 16, 23),
+                text: Color32::from_rgb(240, 243, 250),
+                muted: Color32::from_rgb(143, 153, 173),
+                success: Color32::from_rgb(69, 215, 164),
+                warning: Color32::from_rgb(255, 193, 92),
+                danger: Color32::from_rgb(255, 111, 128),
+                track: Color32::from_rgb(46, 53, 69),
             },
             Theme::Light => ThemeColors {
                 accent,
@@ -159,7 +159,12 @@ pub fn apply(ctx: &Context, theme: Theme, accent: Accent) -> ThemeColors {
         }
     };
     let colors = ThemeColors::for_theme(theme, accent_color);
-
+    visuals.panel_fill = match theme {
+        Theme::Dark => Color32::from_rgb(16, 19, 27),
+        Theme::Light => Color32::from_rgb(247, 248, 251),
+        Theme::Midnight => Color32::from_rgb(8, 11, 21),
+    };
+    visuals.window_fill = colors.card_bg;
     visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(
         accent_color.r(),
         accent_color.g(),
