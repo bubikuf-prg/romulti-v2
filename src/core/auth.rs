@@ -21,13 +21,16 @@ fn post(cookie: &str, csrf: Option<&str>) -> Result<(u16, Vec<(String, String)>)
         .post(URL)
         .header("User-Agent", USER_AGENT)
         .header("Cookie", format!(".ROBLOSECURITY={cookie}"))
-        .header("Accept", "application/json");
+        .header("Accept", "application/json")
+        // Roblox rejects an empty/octet-stream request body with HTTP 415.
+        // The ticket endpoint expects a JSON request, even though no fields are needed.
+        .header("Content-Type", "application/json");
     if let Some(token) = csrf {
         req = req
             .header("X-CSRF-TOKEN", token)
             .header("RBXAuthenticationNegotiation", "1");
     }
-    let resp = req.send(Vec::<u8>::new()).map_err(|e| format!("Сеть: {e}"))?;
+    let resp = req.send("{}").map_err(|e| format!("Сеть: {e}"))?;
     let status = resp.status().as_u16();
     let headers: Vec<(String, String)> = resp
         .headers()
